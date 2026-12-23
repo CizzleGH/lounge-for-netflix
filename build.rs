@@ -3,6 +3,7 @@ use std::{env, path::PathBuf, process::Command};
 fn main() {
     println!("cargo:rerun-if-changed=app.rc");
     println!("cargo:rerun-if-changed=src/app.ico");
+    println!("cargo:rerun-if-changed=dist/Artwork");
     let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();
     let rc = find_msvc_tools::find_windows_sdk(&arch)
         .and_then(|sdk| sdk.path().map(|dir| dir.join("rc.exe")).find(|file| file.is_file()))

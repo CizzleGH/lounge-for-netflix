@@ -32,23 +32,80 @@ fn netflix(raw: &str) -> bool {
     })
 }
 
-// Local TV artwork is optional. Only indexed catalogue images are served by the WebView.
-fn local_artwork() -> BTreeMap<String, PathBuf> {
-    let mut files = BTreeMap::new();
-    let Ok(exe) = std::env::current_exe() else { return files };
-    let Some(dir) = exe.parent() else { return files };
-    let Ok(entries) = fs::read_dir(dir.join("Artwork")) else { return files };
-    for entry in entries.flatten() {
-        if !entry.file_type().is_ok_and(|kind| kind.is_file()) { continue }
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if let Some((id, role)) = name.split_once('-') {
-            if (1..=12).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit())
-                && matches!(role, "poster.webp" | "wide.webp" | "boxshot.webp" | "scene.webp" | "logo.webp" | "search.webp" | "poster-plain.webp" | "search-plain.webp") {
-                files.insert(name, entry.path());
+static COVERS: include_dir::Dir = include_dir::include_dir!("$CARGO_MANIFEST_DIR/dist/Artwork");
+
+enum Artwork {
+    Bundled(&'static include_dir::File<'static>),
+    Local(PathBuf),
+}
+
+impl Artwork {
+    fn image(&self) -> std::io::Result<Cow<'static, [u8]>> {
+        match self {
+            Self::Bundled(file) => Ok(Cow::Borrowed(file.contents())),
+            Self::Local(path) => fs::read(path).map(Cow::Owned),
+        }
+    }
+
+    fn sources(&self) -> std::io::Result<String> {
+        match self {
+            Self::Local(path) => fs::read_to_string(path.with_extension("sources")),
+            Self::Bundled(file) => {
+                let path = file.path().with_extension("sources");
+                let data = COVERS.get_file(path).ok_or(std::io::ErrorKind::NotFound)?;
+                data.contents_utf8().map(str::to_owned).ok_or_else(|| std::io::ErrorKind::InvalidData.into())
             }
         }
     }
+}
+
+fn valid_artwork(name: &str) -> bool {
+    let Some((id, role)) = name.split_once('-') else { return false };
+    (1..=12).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit())
+        && matches!(role, "poster.webp" | "wide.webp" | "boxshot.webp" | "scene.webp" | "logo.webp" | "search.webp" | "poster-plain.webp" | "search-plain.webp")
+}
+
+// Optional user artwork takes precedence, including its own edition metadata.
+fn local_artwork(dir: &std::path::Path) -> BTreeMap<String, Artwork> {
+    let mut files = BTreeMap::new();
+    for file in COVERS.files() {
+        if let Some(name) = file.path().to_str().filter(|name| valid_artwork(name)) {
+            files.insert(name.to_owned(), Artwork::Bundled(file));
+        }
+    }
+    let Ok(entries) = fs::read_dir(dir) else { return files };
+    for entry in entries.flatten() {
+        if !entry.file_type().is_ok_and(|kind| kind.is_file()) { continue }
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if valid_artwork(&name) {
+            files.insert(name, Artwork::Local(entry.path()));
+        }
+    }
     files
+}
+
+#[test]
+fn artwork_works_without_sidecars_and_accepts_overrides() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("Artwork");
+    let bundled = local_artwork(&dir);
+    assert!(!bundled.is_empty());
+    for file in COVERS.files() {
+        let path = file.path().with_extension("webp");
+        let cover = &bundled[path.to_str().unwrap()];
+        if file.path() == path {
+            assert_eq!(cover.image().unwrap().as_ref(), file.contents());
+        } else if file.path().extension().is_some_and(|ext| ext == "sources") {
+            assert_eq!(cover.sources().unwrap().as_bytes(), file.contents());
+        }
+    }
+    let name = bundled.keys().next().unwrap();
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join(name), b"custom").unwrap();
+    fs::write(dir.join("unknown.webp"), b"ignore").unwrap();
+    let updated = local_artwork(&dir);
+    assert_eq!(bundled.len(), updated.len());
+    assert_eq!(updated[name].image().unwrap().as_ref(), b"custom");
 }
 
 enum Action {
@@ -77,6 +134,11 @@ fn main() -> wry::Result<()> {
     let data = PathBuf::from(std::env::var_os("LOCALAPPDATA").expect("Windows local app data"))
         .join("LoungeForNetflix");
     fs::create_dir_all(&data).expect("Create Netflix Lounge profile");
+    let license = data.join("LICENSE-U2NET.txt");
+    let notice = include_bytes!("framing/LICENSE-U2NET");
+    if fs::read(&license).ok().as_deref() != Some(notice.as_slice()) {
+        let _ = fs::write(license, notice);
+    }
     let preference = data.join("fullscreen");
     let graphics_preference = data.join("hardware-acceleration");
     let startup_acceleration = acceleration_enabled(&graphics_preference);
@@ -91,11 +153,11 @@ fn main() -> wry::Result<()> {
         .build(&events)
         .expect("Create Netflix Lounge window");
     let mut profile = WebContext::new(Some(data.join("WebView")));
-    let artwork = local_artwork();
-    let artwork_names = artwork.iter().map(|(name, path)| {
+    let artwork = local_artwork(&std::env::current_exe().expect("App path").with_file_name("Artwork"));
+    let artwork_names = artwork.iter().map(|(name, cover)| {
         // Promo text on some TV covers is part of the image. Only use those
         // editions while Netflix still serves the corresponding catalogue art.
-        let sources = match fs::read_to_string(path.with_extension("sources")) {
+        let sources = match cover.sources() {
             Ok(text) => {
                 let names = text.lines().map(str::trim)
                     .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)))
@@ -137,10 +199,10 @@ fn main() -> wry::Result<()> {
                         .body(Cow::Borrowed(bytes)).unwrap();
                 }
             }
-            if let Some(path) = req.uri().path().strip_prefix("/artwork/").and_then(|key| artwork.get(key)) {
-                if let Ok(bytes) = fs::read(path) {
+            if let Some(cover) = req.uri().path().strip_prefix("/artwork/").and_then(|key| artwork.get(key)) {
+                if let Ok(bytes) = cover.image() {
                     return Response::builder().status(200).header("Content-Type", "image/webp")
-                        .header("X-Content-Type-Options", "nosniff").body(Cow::Owned(bytes)).unwrap();
+                        .header("X-Content-Type-Options", "nosniff").body(bytes).unwrap();
                 }
             }
             let found = req.uri().host() == Some("localhost") && req.uri().path() == "/recovery";

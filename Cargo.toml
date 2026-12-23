@@ -1,10 +1,11 @@
 [package]
 name = "lounge-netflix"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "A controller-first Windows lounge for Netflix"
 
 [dependencies]
+include_dir = "0.7"
 ureq = { version = "2.12.1", default-features = false, features = ["tls"] }
 windows = { version = "0.62.2", features = ["AI_MachineLearning", "Graphics_Imaging", "Storage_Streams", "Win32_System_WinRT"] }
 wry = "0.58"

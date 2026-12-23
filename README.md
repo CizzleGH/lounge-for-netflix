@@ -2,21 +2,36 @@
 
 Get a console-like Netflix experience on your Windows PC. Use an Xbox-style controller to pick a profile, browse TV-style shelves, switch episodes and scrub through scenes with thumbnail previews. Keyboard and mouse controls are built in, too.
 
-**[Download Lounge for Netflix for Windows x64](https://github.com/CizzleGH/lounge-for-netflix/releases/latest/download/Lounge-for-Netflix-Windows-x64.zip)** · [Release notes](https://github.com/CizzleGH/lounge-for-netflix/releases/latest)
+**[Download Lounge for Netflix · Windows x64 (.exe)](https://github.com/CizzleGH/lounge-for-netflix/releases/latest/download/Lounge-for-Netflix-Windows-x64.exe)** · [Release notes](https://github.com/CizzleGH/lounge-for-netflix/releases/latest)
+
+Save the EXE wherever you like and double-click it to start. The artwork is built in. You'll need an active Netflix membership to watch.
 
 ## Screenshots
 
+### Browse Home
+
+Move along a row with the D-pad. The selected poster opens into a wide preview with a short description.
+
 ![Netflix Home with JoJo’s Bizarre Adventure expanded into a landscape preview beside the portrait posters](docs/screenshots/home.jpg)
 
-| On-screen search keyboard | Season and episode browser |
-| :---: | :---: |
-| ![The controller keyboard beside a grid of results including Steel Ball Run and Steel Rain](docs/screenshots/search.jpg) | ![JoJo’s Bizarre Adventure with a season list, episode thumbnails and summaries](docs/screenshots/episodes.jpg) |
+### Search with your controller
+
+Press **Y** to open search. Choose letters on the left and browse matching titles on the right.
+
+![The controller keyboard beside a grid of results including Steel Ball Run and Steel Rain](docs/screenshots/search.jpg)
+
+### Pick an episode
+
+Open **More Episodes** to switch seasons, read summaries and choose where to start.
+
+![JoJo’s Bizarre Adventure with a season list, episode thumbnails and summaries](docs/screenshots/episodes.jpg)
 
 ## Start watching
 
-1. Download the ZIP and choose **Extract All** in Windows. Keep the `Artwork` folder beside the executable.
-2. Open **Lounge for Netflix.exe**. You need Windows 10 or 11 x64, Microsoft Edge WebView2 Runtime and an internet connection.
-3. Sign in with your personal Netflix account and choose your profile. Lounge opens in fullscreen and remembers your preferred window mode.
+You'll need Windows 10 or 11 x64, Microsoft Edge WebView2 Runtime and an internet connection.
+
+1. [Download the Windows app](https://github.com/CizzleGH/lounge-for-netflix/releases/latest/download/Lounge-for-Netflix-Windows-x64.exe) and open **Lounge-for-Netflix-Windows-x64.exe**.
+2. Sign in with your personal Netflix account and choose your profile. Lounge opens in fullscreen and remembers your preferred window mode.
 
 ### Who handles sign-in?
 
@@ -69,7 +84,7 @@ Install Rust stable with the MSVC toolchain, Visual Studio C++ Build Tools and a
 & ".\dist\Lounge for Netflix.exe"
 ```
 
-Cargo downloads the locked dependencies on the first build. The script writes the executable and model license into `dist`. Keep the included [Artwork folder](dist/Artwork/) beside the executable when moving the app.
+Cargo downloads the locked dependencies on the first build. The executable includes the [artwork](dist/Artwork/) and model license. Lounge saves a copy of the license under `%LOCALAPPDATA%\LoungeForNetflix` on launch.
 
 ## Source guide
 
@@ -82,6 +97,8 @@ Cargo downloads the locked dependencies on the first build. The script writes th
 | `dist/Artwork/` | Curated covers, scene images, logos and edition matching files |
 
 ### Adding artwork
+
+For custom covers, create an optional `Artwork` folder beside the EXE. A matching file overrides the built-in image. Remove the custom file and restart Lounge to use the original again.
 
 Use the numeric Netflix title ID as the filename prefix. Lounge can use a finished image or combine a scene with a separate logo. Match the landscape artwork to the poster when possible.
 
