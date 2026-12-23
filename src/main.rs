@@ -14,6 +14,8 @@ use wry::{
 };
 
 mod framing;
+#[cfg(feature = "github-updates")]
+mod updates;
 
 const BROWSE: &str = "https://www.netflix.com/browse";
 const STARTUP: &str = "https://netflix-lounge.localhost/startup";
@@ -250,6 +252,8 @@ fn main() -> wry::Result<()> {
     let mut catalogue_idle = false;
     let mut opening_pending = true;
     let mut low_memory = false;
+    #[cfg(feature = "github-updates")]
+    updates::start(data.clone());
     events.run(move |event, _, flow| {
         *flow = ControlFlow::Wait;
         if let Event::UserEvent(Action::CatalogueIdle(idle)) = &event {

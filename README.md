@@ -4,7 +4,7 @@ Get a console-like Netflix experience on your Windows PC. Use an Xbox-style cont
 
 **[Download Lounge for Netflix · Windows x64 (.exe)](https://github.com/CizzleGH/lounge-for-netflix/releases/latest/download/Lounge-for-Netflix-Windows-x64.exe)** · [Release notes](https://github.com/CizzleGH/lounge-for-netflix/releases/latest)
 
-Save the EXE wherever you like and double-click it to start. The artwork is built in. You'll need an active Netflix membership to watch.
+Save the EXE in a writable folder and double-click it to start. Artwork and [automatic updates](#automatic-updates) are built in. You'll need an active Netflix membership to watch.
 
 ## Screenshots
 
@@ -32,6 +32,14 @@ You'll need Windows 10 or 11 x64, Microsoft Edge WebView2 Runtime and an interne
 
 1. [Download the Windows app](https://github.com/CizzleGH/lounge-for-netflix/releases/latest/download/Lounge-for-Netflix-Windows-x64.exe) and open **Lounge-for-Netflix-Windows-x64.exe**.
 2. Sign in with your personal Netflix account and choose your profile. Lounge opens in fullscreen and remembers your preferred window mode.
+
+### Automatic updates
+
+**Coming from v0.1.1 or earlier?** Download the latest EXE once and use it in place of your old copy. Your sign-in and settings stay on this PC.
+
+Starting with v0.1.2, Lounge checks this GitHub repository for a newer stable release in the background at launch. It checks the Windows EXE’s size and SHA-256 against GitHub’s release metadata before replacing your copy. Keep watching and the new version will open the next time you launch Lounge.
+
+If you're offline, Lounge tries again on the next launch. Use a writable folder on a local NTFS drive. Set the Windows environment variable `LOUNGE_DISABLE_UPDATES=1` to disable update checks for both Lounge apps.
 
 ### Who handles sign-in?
 
@@ -85,6 +93,8 @@ Install Rust stable with the MSVC toolchain, Visual Studio C++ Build Tools and a
 ```
 
 Cargo downloads the locked dependencies on the first build. The executable includes the [artwork](dist/Artwork/) and model license. Lounge saves a copy of the license under `%LOCALAPPDATA%\LoungeForNetflix` on launch.
+
+Source builds leave updates off by default. Add `-GitHubUpdates` to the build command to follow this repository’s releases. Publish a higher Cargo version as a stable `vMAJOR.MINOR.PATCH` release with the asset named `Lounge-for-Netflix-Windows-x64.exe`.
 
 ## Source guide
 
