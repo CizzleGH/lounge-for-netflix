@@ -4,6 +4,14 @@ Get a console-like Netflix experience on your Windows PC. Use an Xbox-style cont
 
 **[Download Lounge for Netflix for Windows x64](https://github.com/CizzleGH/lounge-for-netflix/releases/latest/download/Lounge-for-Netflix-Windows-x64.zip)** · [Release notes](https://github.com/CizzleGH/lounge-for-netflix/releases/latest)
 
+## Screenshots
+
+![Netflix Home with JoJo’s Bizarre Adventure expanded into a landscape preview beside the portrait posters](docs/screenshots/home.jpg)
+
+| On-screen search keyboard | Season and episode browser |
+| :---: | :---: |
+| ![The controller keyboard beside a grid of results including Steel Ball Run and Steel Rain](docs/screenshots/search.jpg) | ![JoJo’s Bizarre Adventure with a season list, episode thumbnails and summaries](docs/screenshots/episodes.jpg) |
+
 ## Start watching
 
 1. Download the ZIP and choose **Extract All** in Windows. Keep the `Artwork` folder beside the executable.
