@@ -1,10 +1,22 @@
 # Lounge for Netflix
 
-Browse and watch Netflix with an Xbox-style controller on a Windows PC. Lounge uses a Rust window and Microsoft Edge WebView2 to display Netflix with a TV-style layout, full-screen playback controls and keyboard and mouse support.
+Get a console-like Netflix experience on your Windows PC. Use an Xbox-style controller to pick a profile, browse TV-style shelves, switch episodes and scrub through scenes with thumbnail previews. Keyboard and mouse controls are built in, too.
 
-## Getting started
+**[Download Lounge for Netflix for Windows x64](https://github.com/CizzleGH/lounge-for-netflix/releases/latest/download/Lounge-for-Netflix-Windows-x64.zip)** · [Release notes](https://github.com/CizzleGH/lounge-for-netflix/releases/latest)
 
-You need Windows, Microsoft Edge WebView2 Runtime, an internet connection and a Netflix membership for playback. On a fresh clone, [build the app](#build) first. Open **dist/Lounge for Netflix.exe**, sign in on Netflix’s own page and choose a profile. Lounge starts in fullscreen and remembers your preferred window mode.
+## Start watching
+
+1. Download the ZIP and choose **Extract All** in Windows. Keep the `Artwork` folder beside the executable.
+2. Open **Lounge for Netflix.exe**. You need Windows 10 or 11 x64, Microsoft Edge WebView2 Runtime and an internet connection.
+3. Sign in with your personal Netflix account and choose your profile. Lounge opens in fullscreen and remembers your preferred window mode.
+
+### Who handles sign-in?
+
+**Netflix requires an active paid membership for playback.** Downloading Lounge does not give you free Netflix access or include a subscription. Your Netflix plan and account determine what you can watch.
+
+Lounge opens Netflix’s own sign-in page over HTTPS in Microsoft Edge WebView2. Your credentials go directly to Netflix and never pass through a Lounge server. The signed-in session stays in a local WebView2 profile on your PC. On a shared PC, sign out through Netflix when you finish watching.
+
+Lounge is an independent Windows app. Netflix manages your account, billing and playback.
 
 ## Browsing
 
