@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>Lounge for Netflix</title>
+  <style>
+    html {
+      color-scheme: dark;
+      background: #101010;
+      color: #fafafa;
+      font:
+        clamp(18px, 1.6vw, 35px) / 1.45 "Segoe UI",
+        sans-serif;
+    }
+    body {
+      min-height: 92vh;
+      margin: 0 9vw;
+      display: grid;
+      align-content: center;
+    }
+    h1 {
+      margin: 0;
+      font-size: 2.5rem;
+      letter-spacing: -0.04em;
+    }
+    p {
+      color: #ccc;
+      margin: 1rem 0 2rem;
+    }
+    button {
+      background: #323232;
+      color: white;
+      border: 0;
+      border-radius: 3rem;
+      font: inherit;
+      padding: 0.55em 1.4em;
+      margin-right: 0.6em;
+    }
+    button:focus-visible {
+      background: white;
+      color: #151515;
+      outline: 3px solid white;
+      outline-offset: 3px;
+    }
+  </style>
+  <main>
+    <h1>Netflix couldn’t load</h1>
+    <p>Check your connection, then try again.</p>
+    <button autofocus data-command="browse">Try again</button
+    ><button data-command="browser">Open in Edge</button>
+  </main>
+</html>

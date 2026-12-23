@@ -1,0 +1,12 @@
+/target/
+/dist/*
+!/dist/Artwork/
+/dist/Artwork/*
+!/dist/Artwork/*.webp
+!/dist/Artwork/*.sources
+.work/
+.env
+.env.*
+credentials*.json
+*.pfx
+*.key
