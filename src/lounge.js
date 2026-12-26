@@ -96,20 +96,32 @@
       send("memory:idle");
     }
   }
-  function activity() {
-    lastActivity = performance.now();
+  function wakeCatalogue() {
     if (catalogueIdle) {
       catalogueIdle = false;
       send("memory:active");
     }
+  }
+  function activity() {
+    lastActivity = performance.now();
+    wakeCatalogue();
     if (!idleTimer) idleTimer = setTimeout(checkIdle, quietPeriod);
+  }
+  // A trailer can outlast the user's idle delay. Keep full resources during
+  // playback, then recheck when the trailer ends instead of waiting another
+  // entire quiet period. Allow time for a replacement clip to start.
+  function mediaChanged(event) {
+    if (event.type === "playing") wakeCatalogue();
+    if (!catalogueIdle && !idleTimer && !watching()) idleTimer = setTimeout(checkIdle, 1000);
   }
   send("memory:active");
   activity();
   for (const type of ["pointermove", "pointerdown", "keydown", "scroll", "focusin",
-    "playing", "pause", "ended", "visibilitychange"]) {
+    "visibilitychange"]) {
     document.addEventListener(type, activity, {capture: true, passive: true});
   }
+  for (const type of ["playing", "pause", "ended", "emptied"])
+    document.addEventListener(type, mediaChanged, {capture: true, passive: true});
   window.navigation?.addEventListener("currententrychange", activity);
   let shadow, dialog, menuButton, returnFocus, dock, marked, tv, watchControls;
 

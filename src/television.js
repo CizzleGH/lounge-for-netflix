@@ -61,6 +61,7 @@ function createTelevision({ node, button, focus, menu }) {
     if (target.textContent !== text) target.textContent = text;
   };
   function poster(a) {
+    if (a.dataset.tvFallbackPoster) return a.dataset.tvFallbackPoster;
     const imgs = all("img", a),
       portrait = imgs.find(
         (i) => i.naturalHeight > i.naturalWidth && i.naturalWidth > 30,
@@ -506,13 +507,9 @@ function createTelevision({ node, button, focus, menu }) {
         record = makeCardImages(b, a, caption, row);
         record.fallback = a.cloneNode(false);
         record.fallback.setAttribute("aria-label", tileName(a));
-        const thumbnail = one("img", a);
-        if (thumbnail) {
-          const saved = image("");
-          saved.loading = "lazy";
-          saved.src = art(thumbnail) || thumbnail.src;
-          record.fallback.append(saved);
-        }
+        // A paged-out title needs its URL, not a detached image that can
+        // keep the decoded artwork and its original carousel alive.
+        record.fallback.dataset.tvFallbackPoster = poster(a);
         row.cards.set(id, record);
         const activate = () => activateCard(row, record);
         b.addEventListener("focus", activate);
@@ -533,7 +530,7 @@ function createTelevision({ node, button, focus, menu }) {
         forgetCard(r);
         r.b.remove();
         row.cards.delete(id);
-      } else if (!seen.has(id) && titleId(r.anchor) !== r.id) {
+      } else if (!seen.has(id) && (!r.anchor.isConnected || titleId(r.anchor) !== r.id)) {
         r.anchor = r.fallback;
       }
     }
@@ -829,6 +826,7 @@ function createTelevision({ node, button, focus, menu }) {
     }
     r.img.style.objectPosition = r.scene ? frameScene(r, r.scene) : "center";
     r.shown = stage;
+    if (!stage.expanded && stage === r.stage) r.cover = null;
     const changedShape = r.b.hasAttribute("data-tv-wide") !== stage.expanded;
     r.b.toggleAttribute("data-tv-wide", stage.expanded);
     if (!r.row && changedShape) sizeSearchRow(r.b.parentElement);
@@ -857,6 +855,9 @@ function createTelevision({ node, button, focus, menu }) {
   // keep that portrait through this focus stop while the Lounge edition warms.
   function prepareCover(r) {
     if (r.shown || r.cover || r.stage?.ready) return;
+    // A cached final poster is already decoding. Don't build a second
+    // image pair for the same request, or prefetch alternate covers far away.
+    if (r.stage && !visibleCards.has(r)) return;
     const src =
       localCover(r.id, r.row ? "poster" : "search", poster(r.anchor)) ||
       detailsCache.get(r.id)?.gamePoster ||
@@ -864,7 +865,8 @@ function createTelevision({ node, button, focus, menu }) {
       localCover(r.id, "boxshot", poster(r.anchor)) ||
       localCover(r.id, "search", poster(r.anchor)) ||
       netflixMedia(poster(r.anchor));
-    if (!src || r.broken.has(src)) return;
+    if (!src || r.broken.has(src) ||
+        (r.stage?.plan.src === src && !r.stage.plan.logo)) return;
     const img = image(src, "tv-card-image");
     const cover = {
       img,
@@ -1132,7 +1134,7 @@ function createTelevision({ node, button, focus, menu }) {
       bundledScene,
       usable(m?.wideStill),
       ...(m?.wideAlternates || []).map(usable),
-      art(nativeWide),
+      art(nativeWide) || usable(r.anchor.dataset.tvFallbackPoster),
       !scene && still,
     ].filter((url) => url && !r.unsuitableWide.has(url));
     // When a focal crop is the only tile art, try a different full scene on focus.
@@ -1219,12 +1221,33 @@ function createTelevision({ node, button, focus, menu }) {
       scheduleShelfClip(r);
     }
   }
+  // Keep warm artwork for instant direction changes. Once scrolling settles,
+  // release distant image nodes, retaining the aspect ratio and URL plan.
+  const distant = new Set();
+  let releaseTimer;
+  function releaseDistantArt() {
+    releaseTimer = 0;
+    for (const r of distant) {
+      if (!r.b.isConnected || nearCards.has(r) || visibleCards.has(r) ||
+          r.b === selected || r === searchRecord || r === activeRecord) continue;
+      r.views = {};
+      r.stage = r.shown = r.cover = r.scene = r.frameSource = null;
+      r.img.removeAttribute("src");
+      r.mark.removeAttribute("src");
+      r.mark.hidden = true;
+      r.caption.hidden = false;
+      r.b.removeAttribute("data-tv-art-ready");
+      r.b.removeAttribute("data-tv-branded");
+    }
+    distant.clear();
+  }
   const artObserver = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
         const r = cardRecords.get(entry.target);
         if (!r) continue;
         if (entry.isIntersecting) {
+          distant.delete(r);
           nearCards.add(r);
           frameObserver.observe(r.b);
           paintCard(r);
@@ -1233,15 +1256,21 @@ function createTelevision({ node, button, focus, menu }) {
           frameObserver.unobserve(r.b);
           if (!r.shown?.expanded && r.mode !== "wide") delete r.views.wide;
           if (r.views.tile?.ready && r.cover !== r.shown) r.cover = null;
+          if (r.shown || r.stage || r.cover) distant.add(r);
           if (r === activeRecord) stopShelfClip();
         }
       }
+      if (distant.size) {
+        clearTimeout(releaseTimer);
+        releaseTimer = setTimeout(releaseDistantArt, 3500);
+      }
       pumpArtwork();
     },
-    { rootMargin: "100% 95%", scrollMargin: "0px 95%" },
+    { rootMargin: "65% 45%", scrollMargin: "0px 45%" },
   );
   function forgetCard(r) {
     if (!r) return;
+    distant.delete(r);
     nearCards.delete(r);
     clearTimeout(r.coverTimer);
     screenObserver.unobserve(r.b);
@@ -1322,6 +1351,9 @@ function createTelevision({ node, button, focus, menu }) {
       // Fetch its synopsis, clip and landscape as the selection approaches it.
       if (!nextSelections.has(r) && r.b.previousElementSibling &&
           r.views.tile?.plan.cacheable && !r.views.tile.plan.provisional) continue;
+      // Prioritize the visible shelf. Only one speculative public HTML
+      // response should be resident while a user moves between rows.
+      if (!nextSelections.has(r) && running >= (visibleCards.has(r) ? 2 : 1)) continue;
       requestTitle(r.id, /^\/games?\//.test(r.anchor.pathname));
     }
   }

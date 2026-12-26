@@ -64,9 +64,10 @@ pub fn worker(events: EventLoopProxy<super::Action>) -> mpsc::SyncSender<Request
             .timeout(Duration::from_secs(8))
             .build();
         loop {
-            // Keep the inference arena for a batch of nearby titles, then release it.
+            // Reuse the large WinML arena across a burst of nearby posters.
+            // Release it promptly once the visible row is framed.
             let job = if model.get().is_some() {
-                match rx.recv_timeout(Duration::from_secs(12)) {
+                match rx.recv_timeout(Duration::from_secs(3)) {
                     Ok(job) => job,
                     Err(mpsc::RecvTimeoutError::Timeout) => {
                         model.take();
@@ -80,12 +81,10 @@ pub fn worker(events: EventLoopProxy<super::Action>) -> mpsc::SyncSender<Request
                     Err(_) => break,
                 }
             };
-            let detector = model.get_or_init(|| {
-                initialized
-                    .then(Detector::new)
-                    .and_then(std::result::Result::ok)
-            });
-            let point = detector.as_ref().and_then(|detector| {
+            let point = (|| {
+                if !initialized || matches!(model.get(), Some(None)) {
+                    return None;
+                }
                 let response = client.get(job.url.as_str()).call().ok()?;
                 let mut bytes = Vec::new();
                 response
@@ -93,11 +92,12 @@ pub fn worker(events: EventLoopProxy<super::Action>) -> mpsc::SyncSender<Request
                     .take(MAX_BYTES + 1)
                     .read_to_end(&mut bytes)
                     .ok()?;
-                if bytes.len() as u64 > MAX_BYTES {
+                if bytes.is_empty() || bytes.len() as u64 > MAX_BYTES {
                     return None;
                 }
+                let detector = model.get_or_init(|| Detector::new().ok()).as_ref()?;
                 detector.locate(&bytes, job.hint).ok().flatten()
-            });
+            })();
             if events
                 .send_event(super::Action::Framed(job.token, point))
                 .is_err()

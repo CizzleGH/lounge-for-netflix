@@ -171,17 +171,17 @@ fn main() -> wry::Result<()> {
         };
         format!("['{name}',{sources}]")
     }).collect::<Vec<_>>().join(",");
-    let builder = WebViewBuilder::new_with_web_context(&mut profile);
-    let builder = if startup_acceleration {
-        builder
-    } else {
-        // Wry replaces its WebView2 defaults when custom arguments are supplied.
-        builder.with_additional_browser_args(concat!(
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection ",
-            "--autoplay-policy=no-user-gesture-required --disable-gpu"
-        ))
-    };
-    let web = builder
+    // Favor a smaller V8 heap during catalogue churn without imposing a
+    // heap limit. Wry replaces its default arguments when we supply our own.
+    let mut args = String::from(concat!(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection ",
+        "--autoplay-policy=no-user-gesture-required --js-flags=--optimize-for-size"
+    ));
+    if !startup_acceleration {
+        args.push_str(" --disable-gpu");
+    }
+    let web = WebViewBuilder::new_with_web_context(&mut profile)
+        .with_additional_browser_args(&args)
         .with_background_color((12, 12, 12, 255))
         .with_browser_accelerator_keys(false)
         .with_https_scheme(true)
