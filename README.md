@@ -39,7 +39,11 @@ You'll need Windows 10 or 11 x64, Microsoft Edge WebView2 Runtime and an interne
 
 Starting with v0.1.2, Lounge checks this GitHub repository for a newer stable release in the background at launch. It checks the Windows EXE’s size and SHA-256 against GitHub’s release metadata before replacing your copy. Keep watching and the new version will open the next time you launch Lounge.
 
-If you're offline, Lounge tries again on the next launch. Use a writable folder on a local NTFS drive. Set the Windows environment variable `LOUNGE_DISABLE_UPDATES=1` to disable update checks for both Lounge apps.
+Keep the EXE in a writable folder on a local NTFS drive. Set `LOUNGE_DISABLE_UPDATES=1` before launching to disable update checks.
+
+If a connection drops or GitHub is still preparing a release, leave Lounge open. It retries temporary failures twice in the background, normally after 4 and 15 seconds. GitHub may request a longer wait. If the update still fails, Lounge checks again the next time you launch it.
+
+To troubleshoot an update, open `%LOCALAPPDATA%\LoungeForNetflix` in File Explorer. The last two checks are recorded locally in `update.log` and `update.previous.log`. An installed update takes effect when you reopen Lounge.
 
 ### Who handles sign-in?
 
