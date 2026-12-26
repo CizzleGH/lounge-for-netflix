@@ -18,10 +18,8 @@ function createTelevision({ node, button, focus, menu }) {
     return el;
   };
   const art = (e) => e?.currentSrc || e?.getAttribute("src") || "";
-  const behavior = () =>
-    matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? "instant"
-      : "smooth";
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const behavior = () => reducedMotion.matches ? "instant" : "smooth";
   const linkSelector =
     'a[href*="jbv="],a[href^="/title/"],a[href*="/watch/"],a[href^="/game/"],a[href^="/games/"]';
   const nativeLinks = (root) =>
@@ -825,7 +823,7 @@ function createTelevision({ node, button, focus, menu }) {
         r.b.style.setProperty("--tv-portrait-aspect", basis);
         if (r.row && selected?.parentElement === r.row.track &&
             (r.b.compareDocumentPosition(selected) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-          alignShelf(r.row.track, selected, "instant");
+          if (!shelfFrame) alignShelf(r.row.track, selected);
         }
       }
     }
@@ -1448,9 +1446,41 @@ function createTelevision({ node, button, focus, menu }) {
       });
     }, 2300);
   }
-  function alignShelf(track, card, scrollBehavior) {
-    const left = card.offsetLeft - track.firstElementChild.offsetLeft;
-    track.scrollTo({ left, behavior: scrollBehavior });
+  let shelfFrame = 0, pageFrame = 0;
+  function alignShelf(track, card, offset = 0) {
+    const left = card.offsetLeft - track.firstElementChild.offsetLeft - offset;
+    track.scrollTo({ left, behavior: "instant" });
+  }
+  // Measure the remaining distance from the focused item, not the original
+  // scroll destination. The outgoing card and synopsis are still shrinking.
+  function followSelection(track, card, movePage) {
+    const section = track.parentElement;
+    const x = card.offsetLeft - track.firstElementChild.offsetLeft - track.scrollLeft;
+    const y = section.getBoundingClientRect().top - innerHeight * .12;
+    const started = performance.now();
+    const remaining = (now, duration) => reducedMotion.matches ? 0 :
+      Math.pow(1 - Math.min(1, Math.max(0, now - started) / duration), 3);
+    function pan(now) {
+      shelfFrame = 0;
+      if (card !== selected || !card.isConnected) return;
+      const fraction = remaining(now, 280);
+      alignShelf(track, card, x * fraction);
+      if (fraction) shelfFrame = requestAnimationFrame(pan);
+    }
+    function scrollPage(now) {
+      pageFrame = 0;
+      if (selected?.parentElement !== track || !track.isConnected) return;
+      const fraction = remaining(now, 340);
+      const top = scrollY + section.getBoundingClientRect().top - innerHeight * .12;
+      window.scrollTo({ top: Math.max(0, top - y * fraction), behavior: "instant" });
+      if (fraction) pageFrame = requestAnimationFrame(scrollPage);
+    }
+    cancelAnimationFrame(shelfFrame);
+    pan(started);
+    if (movePage && (Math.abs(y) > 1 || pageFrame)) {
+      cancelAnimationFrame(pageFrame);
+      scrollPage(started);
+    }
   }
   function activateCard(row, record) {
     leaveTab();
@@ -1462,24 +1492,21 @@ function createTelevision({ node, button, focus, menu }) {
     }
     stopShelfClip();
     const old = activeRecord;
+    const sameRow = selected?.parentElement === row.track;
     selected?.removeAttribute("data-tv-active");
-    selected?.closest("[data-tv-row]")?.removeAttribute("data-tv-selected-row");
+    if (!sameRow) selected?.closest("[data-tv-row]")?.removeAttribute("data-tv-selected-row");
     selected = record.b;
     selected.dataset.tvActive = "";
     const section = row.track.parentElement;
-    section.dataset.tvSelectedRow = "";
+    if (!sameRow) section.dataset.tvSelectedRow = "";
     activeRecord = record;
     if (old) paintCard(old);
     paintCard(record);
     pumpArtwork();
     const index = Array.from(row.track.children).indexOf(selected);
-    alignShelf(row.track, selected, behavior());
+    const movePage = document.activeElement === selected && (!sameRow || !pageFrame);
+    followSelection(row.track, selected, movePage);
     if (index >= row.cards.size - 3) advanceShelf(row);
-    if (document.activeElement === selected) {
-      const y =
-        section.getBoundingClientRect().top + scrollY - innerHeight * 0.12;
-      window.scrollTo({ top: Math.max(0, y), behavior: behavior() });
-    }
   }
   function navigate(el, key, scope) {
     const menu = el?.closest(".tv-overview-actions");

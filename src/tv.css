@@ -348,6 +348,7 @@ body:has([data-tv-nav]) [data-uia="billboard"] {
 }
 .tv-track {
   position: relative;
+  overflow-anchor: none;
   display: flex;
   overflow-x: auto;
   overflow-y: hidden;
@@ -788,43 +789,71 @@ body:has([data-tv-title]) [data-tv-nav] {
 }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes tv-art-settle {
-    from { opacity: .88; }
+    from { opacity: .7; }
     to { opacity: 1; }
   }
   @keyframes tv-content-enter {
-    from { opacity: .65; translate: 0 .35rem; }
+    from { opacity: .5; translate: 0 .55rem; }
     to { opacity: 1; translate: 0 0; }
   }
-  /* Keep poster edges and the focus ring still as the decoded landscape arrives. */
+  /* Only animate the expansion. Decoding an ordinary poster must not
+     start another transition or move the shelf's scroll anchor. */
+  .tv-track .tv-card {
+    --poster-width: calc(var(--tv-card-height) * var(--tv-portrait-aspect, 0.616));
+    transition: --tv-expand 260ms cubic-bezier(.22,.7,.25,1);
+  }
+  .tv-track .tv-card[data-tv-active][data-tv-wide] { --tv-expand: 1; }
+  .tv-track .tv-card,
+  .tv-track .tv-card[data-tv-active][data-tv-wide] {
+    flex-basis: calc(var(--poster-width) + (46.9vw - var(--poster-width)) * var(--tv-expand, 0));
+  }
+  @supports (interpolate-size: allow-keywords) {
+    [data-tv-row] .tv-row-info {
+      display: block;
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      min-height: 0;
+      height: 0;
+      padding-block: 0;
+      opacity: 0;
+      transition: height 260ms cubic-bezier(.22,.7,.25,1),
+        padding-block 260ms cubic-bezier(.22,.7,.25,1), opacity 140ms ease-out;
+    }
+    [data-tv-row][data-tv-selected-row] .tv-row-info {
+      height: auto;
+      padding-block: 1.76vh 1.4vh;
+      opacity: 1;
+    }
+  }
   :is(.tv-card, .tv-poster)[data-tv-wide] > .tv-card-image {
-    animation: tv-art-settle 180ms ease-out;
+    animation: tv-art-settle 215ms ease-out;
   }
   :is(.tv-card, .tv-poster)[data-tv-wide] > .tv-wordmark,
-  [data-tv-selected-row] .tv-row-info,
+  [data-tv-selected-row] .tv-row-info > *,
   [data-tv-preview-focus] [data-uia="billboard-synopsis"] {
-    animation: tv-content-enter 170ms var(--lounge-ease);
+    animation: tv-content-enter 220ms var(--lounge-ease);
   }
   [data-tv-row],
   [data-uia="profile-selector"] button > span:last-child {
-    transition: opacity 160ms ease-out;
+    transition: opacity 200ms ease-out;
   }
   [data-tv-preview] [data-uia="billboard-controls"] {
     transition: bottom 180ms var(--lounge-ease);
   }
   [data-tv-search-page], .tv-title-rail, .tv-episode-pane, .tv-credit-pane {
-    animation: tv-content-enter 200ms var(--lounge-ease);
+    animation: tv-content-enter 250ms var(--lounge-ease);
   }
   .tv-tabs a, .tv-find, .tv-keys button, .tv-categories button,
   .tv-action, .tv-ratings button, .tv-rail-actions button, .tv-seasons button,
   .tv-watch button {
-    transition: background-color 120ms ease-out, color 120ms ease-out;
+    transition: background-color 155ms ease-out, color 155ms ease-out;
   }
   .tv-watch, .tv-watch-panel {
-    transition: opacity 150ms ease-out, display 150ms allow-discrete;
+    transition: opacity 200ms ease-out, display 200ms allow-discrete;
   }
   .tv-watch-panel {
-    transition: opacity 150ms ease-out, translate 150ms var(--lounge-ease),
-      display 150ms allow-discrete;
+    transition: opacity 180ms ease-out, translate 230ms var(--lounge-ease),
+      display 230ms allow-discrete;
   }
   .tv-watch[hidden], .tv-watch-panel[hidden] { opacity: 0; }
   .tv-watch-panel[hidden] { translate: 0 .45rem; }
@@ -1455,7 +1484,20 @@ body:has([data-tv-nav])
   [data-uia="carousel-scroller"] {
   visibility: hidden;
 }
+@property --tv-expand {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
 /* Keep the portrait centres aligned as the focused avatar grows into the gutter. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-uia="profile-selector"] button {
+    transition: padding-left 215ms var(--lounge-ease);
+  }
+  [data-uia="profile-selector"] button > div:first-child {
+    transition: width 215ms var(--lounge-ease), height 215ms var(--lounge-ease);
+  }
+}
 [data-uia="profile-gate-screen"] { --gate-avatar:11.7vh; }
 [data-uia="profile-gate-screen"] [data-uia="profile-selector"] {gap:2.65vh !important;}
 [data-uia="profile-selector"] button {padding:0 0 0 calc(var(--gate-avatar)*.25) !important; min-height:0 !important;}
@@ -1500,7 +1542,13 @@ body:has([data-tv-nav])
 .tv-seek-cell {position:relative;display:grid;place-items:center;flex:none;width:24.3vw;aspect-ratio:16/9;background:#191919;color:#aaa;font-variant-numeric:tabular-nums;}
 .tv-seek-cell img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
 .tv-seek-cell:not(.selected) {opacity:.75;}
-.tv-seek-cell.selected {outline:clamp(2px,.18vw,4px) solid white;z-index:1;}
+.tv-seek-strip::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  width:24.3vw;margin-inline:auto;outline:clamp(2px,.18vw,4px) solid white;z-index:1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tv-seek-cell {transition:opacity 145ms ease-out;}
+}
 
 [data-uia="profile-selector"] button[data-tv-avatar] > div:first-child {outline:.18vw solid white;outline-offset:0;}
 [data-uia="profile-selector"] button[data-tv-avatar] > span:last-child {opacity:1;color:white;}

@@ -118,6 +118,7 @@ function createWatchControls({ node, button, focus }) {
     reveal();
   }
   let scrub, strip, backdrop;
+  const stillSeek = matchMedia("(prefers-reduced-motion: reduce)");
   function discardScrub() {
     if (!scrub) return;
     for (const frame of scrub.frames.values()) if (frame.url) URL.revokeObjectURL(frame.url);
@@ -167,22 +168,41 @@ function createWatchControls({ node, button, focus }) {
     if (!state) return;
     const {target,duration,frames} = state;
     const selected = Math.min(Math.floor(target/10)*10, duration);
+    // Keep one offscreen frame per edge for single-step slides.
+    const radius = stillSeek.matches ? 2 : 3;
     if (strip.dataset.center !== String(selected) || !strip.childElementCount) {
+      // Reuse decoded thumbnails, including any frames still loading. Keep
+      // the focus outline stationary and only move the film underneath it.
+      const previous = Number(strip.dataset.center);
+      const existing = new Map(Array.from(strip.children, cell => [cell.dataset.time, cell]));
+      const anchor = existing.get(String(selected));
+      const start = anchor && !stillSeek.matches && Math.abs(previous-selected) === 10
+        ? anchor.getBoundingClientRect().left : null;
       strip.dataset.center = String(selected);
       strip.setAttribute("aria-valuenow", String(target));
       strip.setAttribute("aria-valuetext", clock(target)+" of "+clock(duration));
       strip.setAttribute("aria-valuemax",String(duration));
       const cells=[];
-      for (let i=-2;i<=2;i++) {
-        const t=selected+i*10, cell=node("div","","tv-seek-cell");
-        if (i===0) cell.classList.add("selected");
+      for (let i=-radius;i<=radius;i++) {
+        const t=selected+i*10, cell=existing.get(String(t)) || node("div","","tv-seek-cell");
+        cell.classList.toggle("selected", i===0);
         if (t>=0 && t<=duration) {
           cell.dataset.time=String(t);
-          cell.append(node("span",clock(t)));
+          if (!cell.childElementCount) cell.append(node("span",clock(t)));
         } else cell.style.visibility="hidden";
         cells.push(cell);
       }
+      for (const cell of strip.children) cell.slide?.cancel();
       strip.replaceChildren(...cells);
+      if (start !== null) {
+        const dx = start - anchor.getBoundingClientRect().left;
+        for (const cell of cells) {
+          cell.slide = cell.animate(
+            [{translate:dx+"px 0"}, {translate:"0 0"}],
+            {duration:155, easing:"cubic-bezier(.18,.72,.22,1)"},
+          );
+        }
+      }
     }
     const api=player();
     for (const cell of strip.children) {
@@ -207,7 +227,7 @@ function createWatchControls({ node, button, focus }) {
         paint(frame.url);
       }).catch(()=>{}).finally(()=>{frame.pending=false;});
     }
-    for (const [time,frame] of frames) if (Math.abs(time-selected)>20) {
+    for (const [time,frame] of frames) if (Math.abs(time-selected)>radius*10) {
       if (frame.url) URL.revokeObjectURL(frame.url);
       frames.delete(time);
     }
