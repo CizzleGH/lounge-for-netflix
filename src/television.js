@@ -449,14 +449,19 @@ function createTelevision({ node, button, focus, menu }) {
     };
     advance();
   }
-  function updateRow(section) {
+  function updateRow(section, force = true) {
     const scroller = one("[data-uia=carousel-scroller]", section);
     if (!scroller) return;
-    const items = nativeLinks(scroller);
-    if (!items.length) return;
     let row = rows.get(section);
     const identity = location.pathname + "|" + content(one("h2", section));
-    if (row && (row.identity !== identity || row.scroller !== scroller)) {
+    const changed = row && (row.identity !== identity || row.scroller !== scroller ||
+      !row.track.isConnected || !row.info.isConnected);
+    // Artwork loads and player mutations can schedule many syncs per frame.
+    // Only rebuild the title map for a shelf whose source actually changed.
+    if (row && !force && !changed && !row.dirty) return;
+    const items = nativeLinks(scroller);
+    if (!items.length) return;
+    if (changed) {
       for (const record of row.cards.values()) forgetCard(record);
       row.track.remove();
       row.info.remove();
@@ -484,6 +489,7 @@ function createTelevision({ node, button, focus, menu }) {
       );
       rows.set(section, row);
     }
+    row.dirty = false;
     const seen = new Set();
     for (const a of items) {
       const id = titleId(a) || a.href;
@@ -1221,13 +1227,15 @@ function createTelevision({ node, button, focus, menu }) {
       scheduleShelfClip(r);
     }
   }
-  // Keep warm artwork for instant direction changes. Once scrolling settles,
-  // release distant image nodes, retaining the aspect ratio and URL plan.
+  // Keep a couple of shelves warm for reversals. Limit even a continuous
+  // scroll, where the settle timer would otherwise never fire.
   const distant = new Set();
   let releaseTimer;
-  function releaseDistantArt() {
-    releaseTimer = 0;
+  function releaseDistantArt(keep = 0) {
+    if (!keep) releaseTimer = 0;
     for (const r of distant) {
+      if (distant.size <= keep) break;
+      distant.delete(r);
       if (!r.b.isConnected || nearCards.has(r) || visibleCards.has(r) ||
           r.b === selected || r === searchRecord || r === activeRecord) continue;
       r.views = {};
@@ -1239,7 +1247,6 @@ function createTelevision({ node, button, focus, menu }) {
       r.b.removeAttribute("data-tv-art-ready");
       r.b.removeAttribute("data-tv-branded");
     }
-    distant.clear();
   }
   const artObserver = new IntersectionObserver(
     (entries) => {
@@ -1261,12 +1268,13 @@ function createTelevision({ node, button, focus, menu }) {
         }
       }
       if (distant.size) {
+        if (distant.size > 16) releaseDistantArt(16);
         clearTimeout(releaseTimer);
-        releaseTimer = setTimeout(releaseDistantArt, 3500);
+        releaseTimer = setTimeout(releaseDistantArt, 2400);
       }
       pumpArtwork();
     },
-    { rootMargin: "65% 45%", scrollMargin: "0px 45%" },
+    { rootMargin: "34% 18%", scrollMargin: "0px 40%" },
   );
   function forgetCard(r) {
     if (!r) return;
@@ -1349,7 +1357,7 @@ function createTelevision({ node, button, focus, menu }) {
       if (!r?.b.isConnected || (search && r.row)) continue;
       // A resolved poster needs no public title page just to sit on a shelf.
       // Fetch its synopsis, clip and landscape as the selection approaches it.
-      if (!nextSelections.has(r) && r.b.previousElementSibling &&
+      if (!nextSelections.has(r) && (r.b.previousElementSibling || !visibleCards.has(r)) &&
           r.views.tile?.plan.cacheable && !r.views.tile.plan.provisional) continue;
       // Prioritize the visible shelf. Only one speculative public HTML
       // response should be resident while a user moves between rows.
@@ -2769,31 +2777,36 @@ function createTelevision({ node, button, focus, menu }) {
     for (const section of all(
       "section.carousel-row,section[data-uia^=carousel-row-section]",
     ))
-      updateRow(section);
+      updateRow(section, false);
   }
   function schedule() {
     if (!queue) queue = requestAnimationFrame(sync);
   }
+  function markShelf(target) {
+    const row = rows.get(target.closest?.("[data-tv-row]"));
+    if (row) row.dirty = true;
+    return row;
+  }
   const observer = new MutationObserver((changes) => {
-    if (
-      changes.some(
-        (c) =>
-          !c.target.closest?.("[data-tv-ui]") &&
-          (c.type === "attributes" ||
-            [...c.addedNodes, ...c.removedNodes].some(
-              (n) => n.nodeType === 1 && !n.hasAttribute("data-tv-ui"),
-            )),
-      )
-    )
-      schedule();
+    for (const c of changes) {
+      if (c.target.closest?.("[data-tv-ui]")) continue;
+      if (c.type === "childList" && ![...c.addedNodes, ...c.removedNodes].some(
+        (n) => n.nodeType === 1 && !n.hasAttribute("data-tv-ui"),
+      )) continue;
+      const row = markShelf(c.target);
+      if (row || !["href", "alt", "aria-label"].includes(c.attributeName)) schedule();
+    }
   });
   observer.observe(document.body, {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ["src", "srcset", "data-icon", "aria-pressed"],
+    attributeFilter: ["src", "srcset", "data-icon", "aria-pressed", "href", "alt", "aria-label"],
   });
-  addEventListener("resize", schedule);
+  addEventListener("resize", () => {
+    for (const section of all("[data-tv-row]")) markShelf(section);
+    schedule();
+  });
   addEventListener("popstate", schedule);
   window.navigation?.addEventListener("currententrychange", schedule);
   document.addEventListener(
@@ -2803,8 +2816,10 @@ function createTelevision({ node, button, focus, menu }) {
         e.target.matches?.(
           "[data-uia=carousel-scroller] img,.episode-item img,[data-uia=billboard-logo]",
         )
-      )
+      ) {
+        markShelf(e.target);
         schedule();
+      }
     },
     true,
   );

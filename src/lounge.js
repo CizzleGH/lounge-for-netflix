@@ -83,7 +83,7 @@
   const watching = () => /^\/watch\//.test(location.pathname);
   // A stationary catalogue can give up unused browser caches. Wake on the
   // input itself, before a focus change or preview needs to paint.
-  const quietPeriod = 20000;
+  const quietPeriod = 5000;
   let lastActivity = performance.now(), idleTimer = 0, catalogueIdle = false;
   function checkIdle() {
     idleTimer = 0;
